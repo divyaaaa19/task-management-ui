@@ -178,7 +178,7 @@ export default function App() {
     ['To Do', summary.todo],
     ['In Progress', summary.inProgress],
     ['Done', summary.done],
-    ['Overdue', summary.overdue],
+    ['Overdue', tasks.filter((t) => !deletion.hiddenIds.has(t.id) && timeLeft(t)?.overdue).length],
   ];
 
   // Tasks waiting in the undo window are hidden; the rest are filtered and sorted

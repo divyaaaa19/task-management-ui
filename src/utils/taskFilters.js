@@ -7,12 +7,13 @@ export function todayString(date = new Date()) {
 }
 
 // Due filter: 'all', 'today' (due today, not done) or 'overdue' (due before today, not done)
-export function filterTasks(tasks, due = 'all', today = todayString()) {
+// Overdue uses the due time (same as the card and banner), so a task due earlier today can still be overdue
+export function filterTasks(tasks, due = 'all', today = todayString(), now = new Date()) {
   if (due === 'all') return tasks;
   return tasks.filter((t) => {
     if (t.status === 'DONE') return false;
     if (due === 'today') return t.dueDate === today;
-    if (due === 'overdue') return t.dueDate < today;
+    if (due === 'overdue') return Boolean(timeLeft(t, now)?.overdue);
     return true;
   });
 }
