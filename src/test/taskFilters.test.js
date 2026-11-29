@@ -20,7 +20,8 @@ describe('filterTasks', () => {
   });
 
   it('keeps only overdue tasks that are not done', () => {
-    expect(filterTasks(tasks, 'overdue', TODAY).map((t) => t.id)).toEqual(['b']);
+    // Fixed "now" so the result doesn't depend on the day the tests run
+    expect(filterTasks(tasks, 'overdue', TODAY, new Date(2026, 5, 15, 12)).map((t) => t.id)).toEqual(['b']);
   });
 });
 
