@@ -7,7 +7,8 @@ const COLUMNS = [
   { key: 'DONE', title: 'Done', tone: 'done' },
 ];
 
-export default function TaskBoard({ tasks, onMove, onAdd, onEdit, onDelete }) {
+// totals: full count per status from the server; onShowMore loads the next tasks for one column
+export default function TaskBoard({ tasks, onMove, onAdd, onEdit, onDelete, totals = {}, onShowMore }) {
   const [draggedId, setDraggedId] = useState(null);
   const [overColumn, setOverColumn] = useState(null);
 
@@ -35,7 +36,7 @@ export default function TaskBoard({ tasks, onMove, onAdd, onEdit, onDelete }) {
           >
             <header className={`column-head ${col.tone}`}>
               <span>
-                {col.title} <em>{items.length}</em>
+                {col.title} <em>{totals[col.key] ?? items.length}</em>
               </span>
               <button
                 className="plus"
@@ -57,6 +58,11 @@ export default function TaskBoard({ tasks, onMove, onAdd, onEdit, onDelete }) {
                 />
               ))}
               {items.length === 0 && <p className="empty">Drop tasks here</p>}
+              {totals[col.key] > items.length && onShowMore && (
+                <button className="outline more" onClick={() => onShowMore(col.key)}>
+                  Show more ({totals[col.key] - items.length} left)
+                </button>
+              )}
             </div>
           </section>
         );

@@ -1387,3 +1387,7 @@ button.danger:hover:not(:disabled) { background: #b91c1c; }
 :root[data-theme="dark"] .pill.timer.soon { background: #3d3217; color: #fde68a; }
 :root[data-theme="dark"] .pill.timer.late { background: #4a1d1d; color: #fecaca; }
 :root[data-theme="dark"] .overdue-banner { background: #3a1616; color: #fecaca; border-color: #7f1d1d; }
+
+/* ---------- Paging ---------- */
+.pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 16px 0; color: #4b5563; }
+:root[data-theme="dark"] .pager { color: #9ca3af; }
