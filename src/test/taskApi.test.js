@@ -93,7 +93,7 @@ describe('taskApi', () => {
       await taskApi.list({ search: '  milk  ', priority: 'HIGH' });
 
       expect(fetch.mock.calls[0][0]).toBe(
-        'http://api.test/api/tasks?size=100&search=milk&priority=HIGH',
+        'http://api.test/api/tasks?size=10&page=0&sort=due&search=milk&priority=HIGH',
       );
     });
 
@@ -103,7 +103,7 @@ describe('taskApi', () => {
 
       await taskApi.list({ search: '   ', priority: '' });
 
-      expect(fetch.mock.calls[0][0]).toBe('http://api.test/api/tasks?size=100');
+      expect(fetch.mock.calls[0][0]).toBe('http://api.test/api/tasks?size=10&page=0&sort=due');
     });
 
     it('sends the bearer token when a session exists', async () => {

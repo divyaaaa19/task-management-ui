@@ -24,7 +24,12 @@ const summary = { total: 1, todo: 1, inProgress: 0, done: 0, overdue: 0 };
 function loginAs(role) {
   session.get.mockReturnValue({ token: 'token-123', user: loggedInUser });
   roleFromToken.mockReturnValue(role);
-  taskApi.list.mockResolvedValue({ content: tasks });
+  // The board asks for one status at a time, so return only that status's tasks
+  taskApi.list.mockImplementation(async ({ status, due } = {}) => {
+    if (due === 'overdue') return { content: [], totalElements: 0 };
+    const matching = status ? tasks.filter((t) => t.status === status) : tasks;
+    return { content: matching, totalElements: matching.length };
+  });
   taskApi.summary.mockResolvedValue(summary);
 }
 
