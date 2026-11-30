@@ -16,6 +16,7 @@ import CalendarView from './components/CalendarView';
 import useUndoableDelete from './hooks/useUndoableDelete';
 import { filterTasks, sortTasks, overdueFirst, timeLeft } from './utils/taskFilters';
 
+const PAGE_SIZE = 10; // tasks per page; "Load more" adds another page
 const THEME_KEY = 'taskflow_theme';
 const LAYOUTS = [
   ['board', 'Board'],
@@ -42,6 +43,8 @@ function readTheme() {
 export default function App() {
   const [auth, setAuth] = useState(() => session.get());
   const [tasks, setTasks] = useState([]);
+  const [pageNo, setPageNo] = useState(0); // 0-based page number
+  const [total, setTotal] = useState(0);
   const [summary, setSummary] = useState(null);
   const [search, setSearch] = useState('');
   const [priority, setPriority] = useState('');
@@ -95,17 +98,18 @@ export default function App() {
     setError('');
     try {
       const [page, stats] = await Promise.all([
-        taskApi.list({ search, priority }),
+        taskApi.list({ search, priority, size: PAGE_SIZE, page: pageNo }),
         taskApi.summary(),
       ]);
       setTasks(page.content);
+      setTotal(page.totalElements);
       setSummary(stats);
     } catch (err) {
       setError(`Could not load tasks: ${err.message}`);
     } finally {
       setLoading(false);
     }
-  }, [auth, search, priority]);
+  }, [auth, search, priority, pageNo]);
 
   useEffect(() => {
     const timer = setTimeout(refresh, 300);
@@ -199,7 +203,7 @@ export default function App() {
       <Sidebar
         user={auth.user}
         search={search}
-        onSearch={setSearch}
+        onSearch={(value) => { setSearch(value); setPageNo(0); }}
         onLogout={logout}
         onOpenProfile={() => setShowProfile(true)}
         view={view}
@@ -222,7 +226,7 @@ export default function App() {
             </p>
           </div>
           <div className="page-actions">
-            <select value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Priority">
+            <select value={priority} onChange={(e) => { setPriority(e.target.value); setPageNo(0); }} aria-label="Priority">
               <option value="">All priorities</option>
               <option value="HIGH">High</option>
               <option value="MEDIUM">Medium</option>
@@ -300,6 +304,26 @@ export default function App() {
             onEdit={handlers.onEdit}
             onDelete={handlers.onDelete}
           />
+        )}
+
+        {total > PAGE_SIZE && (
+          <nav className="pager" aria-label="Task pages">
+            <button
+              className="outline"
+              disabled={pageNo === 0}
+              onClick={() => setPageNo((p) => p - 1)}
+            >
+              Previous
+            </button>
+            <span>Page {pageNo + 1} of {Math.ceil(total / PAGE_SIZE)}</span>
+            <button
+              className="outline"
+              disabled={(pageNo + 1) * PAGE_SIZE >= total}
+              onClick={() => setPageNo((p) => p + 1)}
+            >
+              Next
+            </button>
+          </nav>
         )}
           </>
         )}
