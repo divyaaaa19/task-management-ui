@@ -14,9 +14,9 @@ import TaskSkeleton from './components/TaskSkeleton';
 import ListView from './components/ListView';
 import CalendarView from './components/CalendarView';
 import useUndoableDelete from './hooks/useUndoableDelete';
-import { filterTasks, sortTasks, overdueFirst, timeLeft } from './utils/taskFilters';
-
-const PAGE_SIZE = 10; // tasks per page; "Load more" adds another page
+const PAGE_SIZE = 10; // tasks per page for the list and calendar, and per board column at first
+const BOARD_STATUSES = ['TODO', 'IN_PROGRESS', 'DONE'];
+const INITIAL_COLUMN_SIZE = { TODO: PAGE_SIZE, IN_PROGRESS: PAGE_SIZE, DONE: PAGE_SIZE };
 const THEME_KEY = 'taskflow_theme';
 const LAYOUTS = [
   ['board', 'Board'],
@@ -45,6 +45,9 @@ export default function App() {
   const [tasks, setTasks] = useState([]);
   const [pageNo, setPageNo] = useState(0); // 0-based page number
   const [total, setTotal] = useState(0);
+  const [columnSize, setColumnSize] = useState(INITIAL_COLUMN_SIZE); // tasks loaded per board column
+  const [columnTotals, setColumnTotals] = useState({});
+  const [overdueTotal, setOverdueTotal] = useState(0);
   const [summary, setSummary] = useState(null);
   const [search, setSearch] = useState('');
   const [priority, setPriority] = useState('');
@@ -92,24 +95,48 @@ export default function App() {
     return () => window.removeEventListener('session-expired', logout);
   }, [logout]);
 
+  // Changing a search, filter or the sort starts again from the first page
+  const resetPaging = () => {
+    setPageNo(0);
+    setColumnSize(INITIAL_COLUMN_SIZE);
+  };
+
+  // Board: each column loads its own tasks, and the server filters and sorts them.
+  // List and calendar: one page of tasks at a time.
   const refresh = useCallback(async () => {
     if (!auth) return;
     setLoading(true);
     setError('');
+    const filters = { search, priority, due, sort };
     try {
-      const [page, stats] = await Promise.all([
-        taskApi.list({ search, priority, size: PAGE_SIZE, page: pageNo }),
+      const [stats, overdue, lists] = await Promise.all([
         taskApi.summary(),
+        taskApi.list({ due: 'overdue', size: 1, page: 0 }), // full overdue count, not just this page
+        layout === 'board'
+          ? Promise.all(
+              BOARD_STATUSES.map((status) =>
+                taskApi.list({ ...filters, status, size: columnSize[status], page: 0 }),
+              ),
+            )
+          : Promise.all([taskApi.list({ ...filters, size: PAGE_SIZE, page: pageNo })]),
       ]);
-      setTasks(page.content);
-      setTotal(page.totalElements);
+      if (layout === 'board') {
+        setTasks(lists.flatMap((p) => p.content));
+        setColumnTotals(
+          Object.fromEntries(BOARD_STATUSES.map((status, i) => [status, lists[i].totalElements])),
+        );
+      } else {
+        setTasks(lists[0].content);
+        setTotal(lists[0].totalElements);
+      }
+      setOverdueTotal(overdue.totalElements);
       setSummary(stats);
     } catch (err) {
       setError(`Could not load tasks: ${err.message}`);
     } finally {
       setLoading(false);
     }
-  }, [auth, search, priority, pageNo]);
+  }, [auth, search, priority, due, sort, layout, pageNo, columnSize]);
 
   useEffect(() => {
     const timer = setTimeout(refresh, 300);
@@ -182,16 +209,12 @@ export default function App() {
     ['To Do', summary.todo],
     ['In Progress', summary.inProgress],
     ['Done', summary.done],
-    ['Overdue', tasks.filter((t) => !deletion.hiddenIds.has(t.id) && timeLeft(t)?.overdue).length],
+    ['Overdue', overdueTotal],
   ];
 
-  // Tasks waiting in the undo window are hidden; the rest are filtered and sorted
-  const visible = overdueFirst(
-    sortTasks(filterTasks(tasks.filter((t) => !deletion.hiddenIds.has(t.id)), due), sort),
-  );
-  const overdueCount = tasks.filter(
-    (t) => !deletion.hiddenIds.has(t.id) && timeLeft(t)?.overdue,
-  ).length;
+  // The server filters and sorts; tasks waiting in the undo window are hidden
+  const visible = tasks.filter((t) => !deletion.hiddenIds.has(t.id));
+  const overdueCount = overdueTotal;
 
   const handlers = {
     onEdit: (task) => setModal({ task }),
@@ -203,7 +226,7 @@ export default function App() {
       <Sidebar
         user={auth.user}
         search={search}
-        onSearch={(value) => { setSearch(value); setPageNo(0); }}
+        onSearch={(value) => { setSearch(value); resetPaging(); }}
         onLogout={logout}
         onOpenProfile={() => setShowProfile(true)}
         view={view}
@@ -226,13 +249,13 @@ export default function App() {
             </p>
           </div>
           <div className="page-actions">
-            <select value={priority} onChange={(e) => { setPriority(e.target.value); setPageNo(0); }} aria-label="Priority">
+            <select value={priority} onChange={(e) => { setPriority(e.target.value); resetPaging(); }} aria-label="Priority">
               <option value="">All priorities</option>
               <option value="HIGH">High</option>
               <option value="MEDIUM">Medium</option>
               <option value="LOW">Low</option>
             </select>
-            <select value={due} onChange={(e) => setDue(e.target.value)} aria-label="Due date">
+            <select value={due} onChange={(e) => { setDue(e.target.value); resetPaging(); }} aria-label="Due date">
               <option value="all">Any due date</option>
               <option value="today">Due today</option>
               <option value="overdue">Overdue only</option>
@@ -283,7 +306,7 @@ export default function App() {
             </span>
             <button
               className="outline"
-              onClick={() => setDue(due === 'overdue' ? 'all' : 'overdue')}
+              onClick={() => { setDue(due === 'overdue' ? 'all' : 'overdue'); resetPaging(); }}
             >
               {due === 'overdue' ? 'Show all tasks' : 'Show overdue'}
             </button>
@@ -299,6 +322,10 @@ export default function App() {
         ) : (
           <TaskBoard
             tasks={visible}
+            totals={columnTotals}
+            onShowMore={(status) =>
+              setColumnSize((sizes) => ({ ...sizes, [status]: sizes[status] + PAGE_SIZE }))
+            }
             onMove={handleMove}
             onAdd={(status) => setModal({ status })}
             onEdit={handlers.onEdit}
@@ -306,7 +333,7 @@ export default function App() {
           />
         )}
 
-        {total > PAGE_SIZE && (
+        {layout !== 'board' && total > PAGE_SIZE && (
           <nav className="pager" aria-label="Task pages">
             <button
               className="outline"

@@ -84,10 +84,12 @@ export const authApi = {
 };
 
 export const taskApi = {
-  list: ({ search = '', priority = '', size = 10, page = 0 } = {}) => {
-    const params = new URLSearchParams({ size, page });
+  list: ({ search = '', priority = '', status = '', due = 'all', sort = 'due', size = 10, page = 0 } = {}) => {
+    const params = new URLSearchParams({ size, page, sort });
     if (search.trim()) params.set('search', search.trim());
     if (priority) params.set('priority', priority);
+    if (status) params.set('status', status);
+    if (due && due !== 'all') params.set('due', due);
     return request(`${API_BASE}?${params}`);
   },
   summary: () => request(`${API_BASE}/summary`),
